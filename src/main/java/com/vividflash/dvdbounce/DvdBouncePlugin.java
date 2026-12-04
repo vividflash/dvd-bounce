@@ -90,15 +90,9 @@ public class DvdBouncePlugin extends Plugin
     private static final String MIGRATION_KEY = "migratedVersion";
     private static final String MIGRATION_VERSION = "1.7";
 
-    // The boolean marker 1.4 used before MIGRATION_KEY. A profile carrying it has had the 1.4 sweep
-    // and no later one, so it counts as swept at LEGACY_MIGRATION_VERSION rather than at whatever
-    // version the sweep has since reached.
-    private static final String LEGACY_MIGRATION_KEY = "migratedV14";
-    private static final String LEGACY_MIGRATION_VERSION = "1.4";
-
     // Config items removed by earlier versions; cleared from profiles by the sweep. Add to this and
     // bump MIGRATION_VERSION together.
-    private static final String[] DEAD_KEYS = {"speed", "cornerFlash", LEGACY_MIGRATION_KEY,
+    private static final String[] DEAD_KEYS = {"speed", "cornerFlash", "migratedV14",
         "imageSize", "bounceSpeed", "colourShift", "gifNoticeShown"};
 
     // The release last recorded in a profile, not the packaged version. No release currently
@@ -358,11 +352,6 @@ public class DvdBouncePlugin extends Plugin
     private void migrateOnce()
     {
         String swept = configManager.getConfiguration(CONFIG_GROUP, MIGRATION_KEY);
-        if (swept == null
-            && Boolean.parseBoolean(configManager.getConfiguration(CONFIG_GROUP, LEGACY_MIGRATION_KEY)))
-        {
-            swept = LEGACY_MIGRATION_VERSION;
-        }
         if (MIGRATION_VERSION.equals(swept))
         {
             return;
@@ -370,53 +359,9 @@ public class DvdBouncePlugin extends Plugin
         log.info("[migrate] sweeping, previously swept={} now={}", swept, MIGRATION_VERSION);
         configManager.setConfiguration(CONFIG_GROUP, MIGRATION_KEY, MIGRATION_VERSION);
 
-        // Only a profile last swept before 1.6 takes the steps in here. One
-        // swept at 1.6 or later has made its own choice of pictures since.
-        if (swept == null || LEGACY_MIGRATION_VERSION.equals(swept))
-        {
-            // 1.6 gave each picture its own settings. A profile from before that
-            // had one set of them, applied to whatever it was bouncing, so both
-            // pictures inherit those values and whichever gets switched on looks
-            // the way it used to. Read before the dead keys below are cleared.
-            if (log.isDebugEnabled())
-            {
-                log.debug("[migrate] carrying retired size, speed and colour shift settings forward");
-            }
-            carryForward("imageSize", "itemSize", "customSize");
-            carryForward("bounceSpeed", "itemSpeed", "customSpeed");
-            carryForward("colourShift", "itemColourShift", "customColourShift");
-
-            // A file name used to be the whole choice of picture, so a profile
-            // holding one keeps bouncing that file and not the item.
-            String configuredFile = configManager.getConfiguration(CONFIG_GROUP, CUSTOM_IMAGE_KEY);
-            if (configuredFile != null && !configuredFile.trim().isEmpty())
-            {
-                if (log.isDebugEnabled())
-                {
-                    log.debug("[migrate] file name {} was set, switching to the custom picture", configuredFile);
-                }
-                configManager.setConfiguration(CONFIG_GROUP, CUSTOM_ENABLED_KEY, true);
-                configManager.setConfiguration(CONFIG_GROUP, ITEM_ENABLED_KEY, false);
-            }
-        }
-
         for (String dead : DEAD_KEYS)
         {
             configManager.unsetConfiguration(CONFIG_GROUP, dead);
-        }
-    }
-
-    // Copy a retired key's value onto the keys that replaced it, if it is set.
-    private void carryForward(String oldKey, String... newKeys)
-    {
-        String value = configManager.getConfiguration(CONFIG_GROUP, oldKey);
-        if (value == null || value.isEmpty())
-        {
-            return;
-        }
-        for (String newKey : newKeys)
-        {
-            configManager.setConfiguration(CONFIG_GROUP, newKey, value);
         }
     }
 
